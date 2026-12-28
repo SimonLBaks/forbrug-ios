@@ -25,7 +25,7 @@
 		};
 		41CF6794BA4200B839C53531 = {
 			isa = PBXGroup;
-			children = (4E6945C6CB7210A53D32D73E, A1F685793FCBECF3A25DF1FE, 29FBBE4DCB11E7E5F5A3EEBD, 77E39C39E30105E13BF87DF0, E5E87DFEA9FC000D21E76944, BE8600D75A4B93ED5E78F468, 2D38DF71CBB92894431A719B, E45CB0BEF7F583436F93F5C5, 795A02A63DC9C1E86758E98F);
+			children = (4E6945C6CB7210A53D32D73E, A1F685793FCBECF3A25DF1FE, 29FBBE4DCB11E7E5F5A3EEBD, 35481BDAF680413CD1BF929E, 06DD98AEF5AF6180E7C3BDA9, 77E39C39E30105E13BF87DF0, 6CD0433FEC5DE5F7397FE6D4, 9F36B0B5C6AB3B2C3BC2BF06, E5E87DFEA9FC000D21E76944, BE8600D75A4B93ED5E78F468, 589950D872DB33A300798530, BF28E0742DF674932255E3D5, 2D38DF71CBB92894431A719B, 9B7536207A80044A2029B2E3, 5AA3088C62B5FE9224C162EA, 1BBC1B77F0BD24069E11C632, 283AD8D91DDCC773C0C4CCFF, E45CB0BEF7F583436F93F5C5, 795A02A63DC9C1E86758E98F);
 			path = Forbrug;
 			sourceTree = "<group>";
 		};
@@ -65,6 +65,26 @@
 			isa = PBXBuildFile;
 			fileRef = 29FBBE4DCB11E7E5F5A3EEBD;
 		};
+		35481BDAF680413CD1BF929E = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Finances.swift";
+			sourceTree = "<group>";
+		};
+		0A1D2F1C552A6895472A83AF = {
+			isa = PBXBuildFile;
+			fileRef = 35481BDAF680413CD1BF929E;
+		};
+		06DD98AEF5AF6180E7C3BDA9 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Insights.swift";
+			sourceTree = "<group>";
+		};
+		9587C86501553377678093F9 = {
+			isa = PBXBuildFile;
+			fileRef = 06DD98AEF5AF6180E7C3BDA9;
+		};
 		77E39C39E30105E13BF87DF0 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -74,6 +94,26 @@
 		A0CFD2BACB8FE4046E8C4155 = {
 			isa = PBXBuildFile;
 			fileRef = 77E39C39E30105E13BF87DF0;
+		};
+		6CD0433FEC5DE5F7397FE6D4 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Recurring.swift";
+			sourceTree = "<group>";
+		};
+		59276896BA78E94EDF65C24A = {
+			isa = PBXBuildFile;
+			fileRef = 6CD0433FEC5DE5F7397FE6D4;
+		};
+		9F36B0B5C6AB3B2C3BC2BF06 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Review.swift";
+			sourceTree = "<group>";
+		};
+		BA3F6FC95D111BD99D1F3E93 = {
+			isa = PBXBuildFile;
+			fileRef = 9F36B0B5C6AB3B2C3BC2BF06;
 		};
 		E5E87DFEA9FC000D21E76944 = {
 			isa = PBXFileReference;
@@ -95,6 +135,26 @@
 			isa = PBXBuildFile;
 			fileRef = BE8600D75A4B93ED5E78F468;
 		};
+		589950D872DB33A300798530 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Sync.swift";
+			sourceTree = "<group>";
+		};
+		8D03E4068363832B765D34E2 = {
+			isa = PBXBuildFile;
+			fileRef = 589950D872DB33A300798530;
+		};
+		BF28E0742DF674932255E3D5 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "FinancesView.swift";
+			sourceTree = "<group>";
+		};
+		A2A200B11EEF34A58EB90D6B = {
+			isa = PBXBuildFile;
+			fileRef = BF28E0742DF674932255E3D5;
+		};
 		2D38DF71CBB92894431A719B = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -104,6 +164,46 @@
 		10DFF95BD5143730ECBC2D71 = {
 			isa = PBXBuildFile;
 			fileRef = 2D38DF71CBB92894431A719B;
+		};
+		9B7536207A80044A2029B2E3 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "InsightsView.swift";
+			sourceTree = "<group>";
+		};
+		1E35ECE012C135670FA89F2C = {
+			isa = PBXBuildFile;
+			fileRef = 9B7536207A80044A2029B2E3;
+		};
+		5AA3088C62B5FE9224C162EA = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Privacy.swift";
+			sourceTree = "<group>";
+		};
+		C247D0E8095481FF689362FD = {
+			isa = PBXBuildFile;
+			fileRef = 5AA3088C62B5FE9224C162EA;
+		};
+		1BBC1B77F0BD24069E11C632 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "RecurringView.swift";
+			sourceTree = "<group>";
+		};
+		482B79A1AF0557AC9DFB203A = {
+			isa = PBXBuildFile;
+			fileRef = 1BBC1B77F0BD24069E11C632;
+		};
+		283AD8D91DDCC773C0C4CCFF = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Refresh.swift";
+			sourceTree = "<group>";
+		};
+		BDD39B1441F57552C741BFD8 = {
+			isa = PBXBuildFile;
+			fileRef = 283AD8D91DDCC773C0C4CCFF;
 		};
 		E45CB0BEF7F583436F93F5C5 = {
 			isa = PBXFileReference;
@@ -146,7 +246,7 @@
 		CAF85B0888D78F1F83771A07 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (D0F60B3289495C6D18F63525, DE19BA7754710418EB2B828F, E379C6DBC3A48C52A0A6DF8E, A0CFD2BACB8FE4046E8C4155, 2C5ED2DE92E552F15C223AFE, 4A62BA6D772A5747DB02BD39, 10DFF95BD5143730ECBC2D71, 40564ED971B9E8BC880D6CA0);
+			files = (D0F60B3289495C6D18F63525, DE19BA7754710418EB2B828F, E379C6DBC3A48C52A0A6DF8E, 0A1D2F1C552A6895472A83AF, 9587C86501553377678093F9, A0CFD2BACB8FE4046E8C4155, 59276896BA78E94EDF65C24A, BA3F6FC95D111BD99D1F3E93, 2C5ED2DE92E552F15C223AFE, 4A62BA6D772A5747DB02BD39, 8D03E4068363832B765D34E2, A2A200B11EEF34A58EB90D6B, 10DFF95BD5143730ECBC2D71, 1E35ECE012C135670FA89F2C, C247D0E8095481FF689362FD, 482B79A1AF0557AC9DFB203A, BDD39B1441F57552C741BFD8, 40564ED971B9E8BC880D6CA0);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		CAFD6B725820BD8EFB592E21 = {
@@ -204,13 +304,14 @@
 				CODE_SIGN_STYLE = "Automatic";
 				CURRENT_PROJECT_VERSION = "1";
 				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_FILE = "Forbrug/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Forbrug";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
 				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Reach your private Forbrug connector to sync transactions.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.0";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = "dk.personal.forbrug.ios";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -226,13 +327,14 @@
 				CODE_SIGN_STYLE = "Automatic";
 				CURRENT_PROJECT_VERSION = "1";
 				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_FILE = "Forbrug/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Forbrug";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
 				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Reach your private Forbrug connector to sync transactions.";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.0";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = "dk.personal.forbrug.ios";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

@@ -147,6 +147,29 @@ struct Ledger: Codable {
     private(set) var rules: [String: Category] = [:]
     private var overrides: [String: Category] = [:]
 
+    var reviewState = ReviewState()
+    var recurrence = RecurrenceState()
+    var finances = FinanceSettings()
+
+    init() {}
+
+    // Version 1 archives contain only rows, rules and overrides.
+    private enum CodingKeys: String, CodingKey {
+        case rows, rules, overrides, reviewState, recurrence, finances
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        rows = try c.decode([Posting].self, forKey: .rows)
+        rules = try c.decode([String: Category].self, forKey: .rules)
+        overrides = try c.decode([String: Category].self, forKey: .overrides)
+        reviewState = try c.decodeIfPresent(ReviewState.self, forKey: .reviewState) ?? ReviewState()
+        recurrence = try c.decodeIfPresent(RecurrenceState.self, forKey: .recurrence) ?? RecurrenceState()
+        finances = try c.decodeIfPresent(FinanceSettings.self, forKey: .finances) ?? FinanceSettings()
+    }
+
+    func overrideCategory(_ row: Posting) -> Category? { overrides[row.id] }
+
     var months: [String] { Set(rows.map(\.month)).sorted(by: >) }
 
     func category(_ row: Posting) -> Category {

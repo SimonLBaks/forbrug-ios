@@ -4,6 +4,9 @@ import Security
 struct Connection: Codable {
     let origin: URL
     let token: String
+    // Nil identifies the original, unlocked-only Keychain record on upgrade.
+    var automatic: Bool?
+    var pairing: UUID?
 
     // An optional address can be supplied locally before signing. Tokens only live in Keychain.
     static var setupURL: URL? {
@@ -29,6 +32,8 @@ struct Connection: Codable {
         else { throw ConnectionError.setup }
         self.origin = url
         self.token = token
+        automatic = true
+        pairing = UUID()
     }
 
     private static let key: [String: Any] = [
@@ -49,7 +54,7 @@ struct Connection: Codable {
 
     func save() throws {
         var properties: [String: Any] = [kSecValueData as String: try JSONEncoder().encode(self),
-                                         kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+                                         kSecAttrAccessible as String: automatic == true ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
         let result = SecItemUpdate(Self.key as CFDictionary, properties as CFDictionary)
         if result == errSecItemNotFound {
             properties.merge(Self.key) { old, _ in old }
@@ -87,11 +92,6 @@ private final class BlockRedirect: NSObject, URLSessionTaskDelegate {
 
 struct BankClient {
     let connection: Connection
-    struct Batch: Decodable {
-        let transactions: [Posting]
-        let accounts: Int
-        let skipped: Int
-    }
     private struct Start: Decodable { let url: URL }
     private struct Closed: Decodable { let disconnected: Bool }
 
@@ -103,8 +103,8 @@ struct BankClient {
         return result.url
     }
 
-    func fetch() async throws -> Batch {
-        let batch: Batch = try await request("transactions", "GET")
+    func fetch(background: Bool = false) async throws -> BankBatch {
+        let batch: BankBatch = try await request("transactions", "GET", background: background)
         guard batch.accounts > 0, batch.skipped >= 0 else { throw ConnectionError.invalidResponse }
         return batch
     }
@@ -114,19 +114,20 @@ struct BankClient {
         guard result.disconnected else { throw ConnectionError.invalidResponse }
     }
 
-    private func request<T: Decodable>(_ path: String, _ method: String) async throws -> T {
+    private func request<T: Decodable>(_ path: String, _ method: String, background: Bool = false) async throws -> T {
         var request = URLRequest(url: connection.origin.appendingPathComponent(path))
-        request.timeoutInterval = 90
+        request.timeoutInterval = background ? 20 : 90
         request.httpMethod = method
         request.setValue("Bearer " + connection.token, forHTTPHeaderField: "Authorization")
         let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = background ? 23 : 100
         config.urlCache = nil
         config.httpCookieStorage = nil
         let session = URLSession(configuration: config, delegate: BlockRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let reply: (Data, URLResponse)
         do { reply = try await session.data(for: request) }
-        catch { throw ConnectionError.unavailable }
+        catch { try Task.checkCancellation(); throw ConnectionError.unavailable }
         guard let response = reply.1 as? HTTPURLResponse else { throw ConnectionError.invalidResponse }
         switch response.statusCode {
         case 200: break

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum Source: String, CaseIterable, Identifiable, Codable {
     case sample = "Example"
@@ -34,11 +35,34 @@ final class Book: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var address: String?
     @Published private(set) var loadFailed = false
-    private var lastAttempt: Date?
-    private var archiveURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Forbrug", isDirectory: true).appendingPathComponent("ledger.json")
+    static let shared = Book()
+    private static let planKey = "bank-refresh-plan"
+    @Published private(set) var automatic = false
+    @Published private(set) var schedulingUnavailable = false
+    @Published private(set) var plan = SyncPlan() {
+        didSet {
+            if let bytes = try? JSONEncoder().encode(plan) {
+                UserDefaults.standard.set(bytes, forKey: Self.planKey)
+            }
+        }
     }
+
+    private(set) var revision = 0
+    private var reportCache: RecurrenceReport?
+    var recurrence: RecurrenceState { ledger.recurrence }
+    var recurringReport: RecurrenceReport {
+        if let reportCache, reportCache.asOf == RecurrenceReport.today { return reportCache }
+        let current = RecurrenceReport(ledger: ledger, state: recurrence)
+        reportCache = current
+        return current
+    }
+
+    private func revised() {
+        revision += 1
+        reportCache = nil
+    }
+
+    private var archiveURL: URL { ProtectedInbox.directory.appendingPathComponent("ledger.json") }
 
     var ledger: Ledger { archive.ledgers[source] ?? Ledger() }
     var source: Source { archive.selected }
@@ -46,9 +70,14 @@ final class Book: ObservableObject {
     var skipped: Int { archive.skipped }
     var accounts: Int { archive.accounts }
 
-    init() { load() }
+    private init() {
+        if let bytes = UserDefaults.standard.data(forKey: Self.planKey),
+           let saved = try? JSONDecoder().decode(SyncPlan.self, from: bytes) { plan = saved }
+        load()
+    }
 
     func load() {
+        guard UIApplication.shared.isProtectedDataAvailable else { loadFailed = true; return }
         do {
             do {
                 archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: archiveURL))
@@ -56,7 +85,17 @@ final class Book: ObservableObject {
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
                 archive = Archive()
             }
-            address = try Connection.read()?.origin.absoluteString
+            revised()
+            var connection = try Connection.read()
+            if var older = connection, older.pairing == nil || older.automatic == nil {
+                older.pairing = UUID()
+                older.automatic = true
+                try older.save()
+                connection = older
+            }
+            address = connection?.origin.absoluteString
+            automatic = connection?.automatic == true
+            if loadFailed { issue = nil }
             loadFailed = false
         } catch {
             loadFailed = true
@@ -68,12 +107,9 @@ final class Book: ObservableObject {
     private func commit(_ updated: Archive) -> Bool {
         guard !loadFailed else { return false }
         do {
-            var directory = archiveURL.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            var options = URLResourceValues()
-            options.isExcludedFromBackup = true
-            try directory.setResourceValues(options)
+            try ProtectedInbox.prepare()
             try JSONEncoder().encode(updated).write(to: archiveURL, options: [.atomic, .completeFileProtection])
+            revised()
             archive = updated
             return true
         } catch {
@@ -89,22 +125,39 @@ final class Book: ObservableObject {
     }
 
     func clear() {
+        guard !busy else { return }
+        if source == .bank {
+            if automatic && !setAutomatic(false) { return }
+            do { try ProtectedInbox.clear() }
+            catch { issue = "Couldn’t clear the pending download."; return }
+            plan = SyncPlan()
+        }
         var next = archive
         next.ledgers[source] = source == .sample ? .sample() : nil
         if source == .bank { next.lastSync = nil; next.skipped = 0; next.accounts = 0 }
         if commit(next) { month = ledger.months.first ?? Days.month() }
     }
 
-    func classify(_ row: Posting, as category: Category, remember: Bool) -> Bool {
+    @discardableResult
+    func updateLedger(_ edit: (inout Ledger) -> Void) -> Bool {
         var next = archive
-        next.ledgers[source]?.classify(row, as: category, remember: remember)
+        var changed = ledger
+        edit(&changed)
+        changed.removeTransferLinks()
+        next.ledgers[source] = changed
         return commit(next)
     }
 
+    func saveRecurrence(_ state: RecurrenceState) {
+        updateLedger { $0.recurrence = state }
+    }
+
+    func classify(_ row: Posting, as category: Category, remember: Bool) -> Bool {
+        updateLedger { $0.classify(row, as: category, remember: remember) }
+    }
+
     func forget(_ key: String) {
-        var next = archive
-        next.ledgers[source]?.forget(key)
-        commit(next)
+        updateLedger { $0.forget(key) }
     }
 
     func prepare(_ url: URL) async throws -> ImportPlan {
@@ -133,17 +186,31 @@ final class Book: ObservableObject {
     func pair(address: String, token: String) -> Bool {
         do {
             let connection = try Connection(address: address, token: token)
+            guard !busy else { return false }
+            try ProtectedInbox.clear()
             try connection.save()
             self.address = connection.origin.absoluteString
+            automatic = true
+            plan = SyncPlan()
+            scheduleRefresh()
             notice = "Pairing saved. Tap Sync now if you approved access on the setup page. Otherwise connect your bank first."
             return true
         } catch { issue = error.localizedDescription; return false }
     }
 
+    private func removeConnection() throws {
+        try ProtectedInbox.clear()
+        try Connection.remove()
+        address = nil
+        automatic = false
+        plan = SyncPlan()
+        RefreshDelegate.cancel()
+    }
+
     func forgetPairing() {
+        guard !busy else { return }
         do {
-            try Connection.remove()
-            address = nil
+            try removeConnection()
             notice = "Phone unpaired. Revoke any active consent separately with the bank or provider."
         } catch { issue = error.localizedDescription }
     }
@@ -164,37 +231,151 @@ final class Book: ObservableObject {
         } catch { issue = error.localizedDescription; return nil }
     }
 
+    @discardableResult
+    func setAutomatic(_ enabled: Bool) -> Bool {
+        guard !busy, !loadFailed else { return false }
+        do {
+            guard var connection = try Connection.read() else { throw ConnectionError.setup }
+            connection.automatic = enabled
+            try connection.save()
+            automatic = enabled
+            scheduleRefresh()
+            notice = enabled ? "Automatic refresh enabled." : "Automatic refresh off. You can still sync manually."
+            return true
+        } catch { issue = error.localizedDescription; return false }
+    }
+
+    func scheduleRefresh() {
+        guard !loadFailed else { return }
+        guard automatic, address != nil else {
+            RefreshDelegate.cancel()
+            schedulingUnavailable = false
+            return
+        }
+        schedulingUnavailable = !RefreshDelegate.schedule(plan.next(after: lastSync, now: Date()))
+            || UIApplication.shared.backgroundRefreshStatus != .available
+    }
+
+    var syncMessage: String? {
+        switch plan.problem {
+        case .access: return "Check your pairing or bank consent. Open the private setup page for details."
+        case .limited: return "The bank limited requests. Automatic sync will wait a day."
+        case .interrupted: return busy ? nil : "The last download was interrupted. Your saved data is unchanged."
+        case .temporary: return "Couldn’t refresh. Check your private network. You can retry with Sync now."
+        case .storage: return "Couldn’t import the bank download. Unlock your phone, check storage and try Sync now."
+        case nil: return nil
+        }
+    }
+
     func refreshIfNeeded() async {
-        guard !loadFailed, source == .bank, address != nil, let sync = lastSync,
-              Date().timeIntervalSince(lastAttempt ?? sync) > 8 * 3600 else { return }
+        if loadFailed { load() }
+        guard !loadFailed, !busy else { return }
+        defer { scheduleRefresh() }
+        guard address != nil else { return }
+        do {
+            if let connection = try Connection.read() {
+                try importPending(connection: connection)
+            }
+        } catch {
+            plan.problem = .storage
+            return
+        }
+        guard automatic, plan.due(after: lastSync, now: Date()) else { return }
         await syncBank(automatic: true)
     }
 
-    func syncBank(automatic: Bool = false) async {
-        guard !busy else { return }
-        busy = true
-        lastAttempt = Date()
-        defer { busy = false }
+    /// The background path can run before the ledger can be read. Never replace
+    /// that file from this path. Store the response for an unlocked merge.
+    func backgroundRefresh() async -> Bool {
+        let now = Date()
+        // Schedule a successor before any work that iOS might interrupt.
+        _ = RefreshDelegate.schedule(now.addingTimeInterval(SyncPlan.spacing))
+        guard !busy, !Task.isCancelled else { return false }
         do {
-            let result = try await client().fetch()
-            var next = archive
-            var bank = next.ledgers[.bank] ?? Ledger()
-            let viewingLatest = source == .bank && (bank.rows.isEmpty || month == bank.rows.first?.month)
-            let added = try bank.merge(result.transactions)
-            next.ledgers[.bank] = bank
-            next.lastSync = Date()
-            next.skipped = result.skipped
-            next.accounts = result.accounts
-            if !automatic { next.selected = .bank }
-            if commit(next) {
-                notice = "Synced · \(added) new transactions"
-                if !automatic || viewingLatest { month = bank.rows.first?.month ?? Days.month() }
-                if !automatic { tab = 0 }
+            guard let connection = try Connection.read(), connection.automatic == true else {
+                RefreshDelegate.cancel()
+                return true
             }
+            guard plan.due(after: lastSync, now: now) else {
+                _ = RefreshDelegate.schedule(plan.next(after: lastSync, now: now))
+                return true
+            }
+            busy = true
+            defer { busy = false }
+            try await download(connection: connection, background: true, manual: false)
+            return true
         } catch {
-            if automatic { notice = "Sync failed. \(error.localizedDescription)" }
-            else { issue = error.localizedDescription }
+            failed(error, manual: false)
+            return false
         }
+    }
+
+    func syncBank(automatic isAutomatic: Bool = false) async {
+        guard !busy, !loadFailed else { return }
+        busy = true
+        defer { busy = false; scheduleRefresh() }
+        do {
+            let connection = try client().connection
+            try await download(connection: connection, background: false, manual: !isAutomatic)
+        } catch { failed(error, manual: !isAutomatic) }
+    }
+
+    private func download(connection: Connection, background: Bool, manual: Bool) async throws {
+        guard let pairing = connection.pairing else { throw ConnectionError.setup }
+        try Task.checkCancellation()
+        plan.begin(at: Date())
+        notice = nil
+        let result = try await BankClient(connection: connection).fetch(background: background)
+        try Task.checkCancellation()
+        let delivery = BankDelivery(pairing: pairing, received: Date(), batch: result)
+        // Save before merging so locking the phone during a request loses no data.
+        try ProtectedInbox.save(delivery)
+        plan.downloaded(at: delivery.received)
+        if UIApplication.shared.isProtectedDataAvailable && !loadFailed {
+            try importPending(connection: connection, manualDate: manual ? delivery.received : nil)
+        }
+    }
+
+    private func importPending(connection: Connection, manualDate: Date? = nil) throws {
+        try ProtectedInbox.drain { item in
+            guard item.pairing == connection.pairing else { return }
+            try accept(item, connection: connection, manual: item.received == manualDate)
+        }
+    }
+
+    private func accept(_ delivery: BankDelivery, connection: Connection, manual: Bool) throws {
+        guard let pairing = connection.pairing else { throw ConnectionError.setup }
+        var next = archive
+        var bank = next.ledgers[.bank] ?? Ledger()
+        let viewingLatest = source == .bank && (bank.rows.isEmpty || month == bank.rows.first?.month)
+        let added = try delivery.merge(into: &bank, pairing: pairing)
+        next.ledgers[.bank] = bank
+        if delivery.received >= (next.lastSync ?? .distantPast) {
+            next.lastSync = delivery.received
+            next.skipped = delivery.batch.skipped
+            next.accounts = delivery.batch.accounts
+        }
+        if manual { next.selected = .bank }
+        guard commit(next) else { throw LedgerError.invalid }
+        if plan.problem == .storage { plan.problem = nil }
+        notice = "Synced · \(added) new transactions"
+        if manual || viewingLatest { month = bank.rows.first?.month ?? Days.month() }
+        if manual { tab = 0 }
+    }
+
+    private func failed(_ error: Error, manual: Bool) {
+        if let connectionError = error as? ConnectionError {
+            switch connectionError {
+            case .needsConsent, .denied, .setup: plan.problem = .access
+            case .limited: plan.problem = .limited
+            default: plan.problem = .temporary
+            }
+        } else if error is CancellationError {
+            plan.problem = .interrupted
+        } else {
+            plan.problem = .storage
+        }
+        if manual { issue = error.localizedDescription }
     }
 
     func disconnect() async {
@@ -203,8 +384,7 @@ final class Book: ObservableObject {
         defer { busy = false }
         do {
             try await client().disconnect()
-            try Connection.remove()
-            address = nil
+            try removeConnection()
             notice = "Disconnected. Saved transactions stay on this phone until you clear them."
         } catch { issue = error.localizedDescription }
     }

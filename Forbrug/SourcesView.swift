@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct SourcesView: View {
     @EnvironmentObject private var book: Book
+    @EnvironmentObject private var privacy: Privacy
     @Environment(\.openURL) private var openURL
     @State private var picker = false
     @State private var importing = false
@@ -27,6 +28,8 @@ struct SourcesView: View {
                     Text("Each source has its own transactions and rules. Switching between them keeps your totals separate.")
                 }
                 bank
+                if book.address != nil { automation }
+                privacySettings
                 Section {
                     Button { picker = true } label: {
                         Label(importing ? "Reading…" : "Import statement", systemImage: "doc.badge.plus")
@@ -39,7 +42,7 @@ struct SourcesView: View {
                         clear = true
                     }
                 } footer: {
-                    Text("Clears transactions and rules for this source only. Disconnect separately to close bank access. Records are stored on this device and excluded from backup.")
+                    Text("Clears transactions, rules, labels and recurring choices for this source. Clearing bank data also turns off automatic refresh. Disconnect separately to close bank access.")
                 }
             }
             .disabled(book.busy || importing)
@@ -87,6 +90,44 @@ struct SourcesView: View {
         }
     }
 
+    private var privacySettings: some View {
+        Section {
+            Toggle("Lock with Face ID or passcode", isOn: Binding(
+                get: { privacy.required }, set: { value in Task { await privacy.setRequired(value) } }
+            )).disabled(privacy.checking)
+            Toggle("Shake to hide spending", isOn: Binding(get: { privacy.shake }, set: { privacy.setShake($0) }))
+            Button("Hide spending now") { privacy.hide() }
+            if let warning = privacy.warning { Text(warning).font(.footnote) }
+        } header: { Text("Privacy") } footer: {
+            Text("Lock when Forbrug goes into the background. Hiding spending closes the current screen and any unsaved edits. Motion stays on this device.")
+        }
+    }
+
+    private var automation: some View {
+        Section {
+            Toggle("Automatic bank sync", isOn: Binding(get: { book.automatic }, set: { _ = book.setAutomatic($0) }))
+            if book.automatic {
+                if book.schedulingUnavailable {
+                    Label("Background refresh unavailable. Check Settings → General → Background App Refresh and Low Power Mode. Forbrug will still check when opened.", systemImage: "clock.badge.exclamationmark")
+                        .font(.footnote)
+                } else {
+                    Label("Background refresh requested", systemImage: "arrow.triangle.2.circlepath").font(.footnote)
+                }
+                if let time = book.plan.lastAttempt {
+                    LabeledContent("Last attempt", value: time.formatted(date: .abbreviated, time: .shortened))
+                }
+            }
+            if let message = book.syncMessage {
+                Label(message, systemImage: "exclamationmark.circle").font(.footnote)
+                if let address = book.address, let url = Connection.validatedURL(address) {
+                    Link("Open private setup", destination: url)
+                }
+            }
+        } header: { Text("Refresh") } footer: {
+            Text("Forbrug requests an update about every eight hours when your private connector is reachable. iOS chooses the time. After the first unlock, the pairing token can be used while locked. Downloads wait in a protected inbox until unlock. Turn this off for manual sync only.")
+        }
+    }
+
     private var bank: some View {
         Section {
             Label("Bank connection", systemImage: "building.columns.fill").font(.headline)
@@ -122,7 +163,7 @@ struct SourcesView: View {
             }
             if let notice = book.notice { Text(notice).font(.footnote.weight(.medium)) }
         } header: { Text("Bank sync") } footer: {
-            Text("No bank passwords or MitID codes belong here. Sync brings in booked DKK transactions. With Bank selected, the app checks on opening after eight hours.")
+            Text("No bank passwords or MitID codes belong here. Sync brings in booked DKK transactions.")
         }
     }
 }

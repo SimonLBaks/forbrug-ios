@@ -3,13 +3,17 @@ import Charts
 
 @main
 struct ForbrugApp: App {
-    @StateObject private var book = Book()
+    @UIApplicationDelegateAdaptor(RefreshDelegate.self) private var delegate
+    @StateObject private var book = Book.shared
+    @StateObject private var privacy = Privacy()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             ZStack {
-                if book.loadFailed {
+                if privacy.hidden {
+                    PrivacyCover()
+                } else if book.loadFailed {
                     ContentUnavailableView {
                         Label("Data unavailable", systemImage: "lock")
                     } description: {
@@ -21,6 +25,7 @@ struct ForbrugApp: App {
                     TabView(selection: $book.tab) {
                         Dashboard().tabItem { Label("Spending", systemImage: "chart.pie.fill") }.tag(0)
                         Activity().tabItem { Label("Activity", systemImage: "list.bullet") }.tag(1)
+                        RecurringView().tabItem { Label("Recurring", systemImage: "repeat.circle.fill") }.tag(3)
                         SourcesView().tabItem { Label("Data", systemImage: "building.columns.fill") }.tag(2)
                     }
                 }
@@ -30,8 +35,17 @@ struct ForbrugApp: App {
                 }
             }
             .environmentObject(book)
+            .environmentObject(privacy)
             .tint(Color.pine)
-            .task(id: phase) { if phase == .active { await book.refreshIfNeeded() } }
+            .onChange(of: phase, initial: true) { _, value in
+                privacy.phase(value)
+                if value == .active {
+                    Task { await book.refreshIfNeeded() }
+                } else if value == .background { book.scheduleRefresh() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                if phase == .active { Task { await book.refreshIfNeeded() } }
+            }
             .alert("Forbrug", isPresented: Binding(get: { book.issue != nil }, set: { if !$0 { book.issue = nil } })) {
                 Button("OK") { book.issue = nil }
             } message: { Text(book.issue ?? "") }
@@ -143,6 +157,7 @@ private struct SpendingRing: View {
 }
 
 struct Dashboard: View {
+    @EnvironmentObject private var privacy: Privacy
     @EnvironmentObject private var book: Book
     var body: some View {
         let summary = book.ledger.summary(month: book.month)
@@ -159,16 +174,8 @@ struct Dashboard: View {
                         MonthPicker()
                         if summary.total > 0 {
                             SpendingRing(summary: summary)
-                            if let review = summary.slices.first(where: { $0.group == .review }) {
-                                NavigationLink {
-                                    Activity(filter: .review, month: book.month)
-                                } label: {
-                                    Label("Review \(review.count) · \(DKK.format(review.amount))", systemImage: "tag.fill")
-                                        .font(.subheadline.weight(.semibold))
-                                        .padding(.horizontal, 16).padding(.vertical, 11)
-                                        .background(Category.review.art.color.opacity(0.17), in: Capsule())
-                                }
-                            }
+                            ReviewLink()
+                            overviewLinks
                             HStack {
                                 Text("Categories").font(.title3.bold())
                                 Spacer()
@@ -198,6 +205,8 @@ struct Dashboard: View {
                             }.padding(.horizontal, 15).background(Color.panel, in: RoundedRectangle(cornerRadius: 22))
                         } else {
                             Text("No spending this month").font(.title3.bold()).padding(.vertical, 30)
+                            ReviewLink()
+                            overviewLinks
                         }
                         VStack(spacing: 10) {
                             LabeledContent("Money in", value: DKK.format(summary.credits))
@@ -214,6 +223,9 @@ struct Dashboard: View {
             .background(Color.canvas.ignoresSafeArea())
             .navigationTitle("Spending")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { privacy.hide() } label: { Label("Hide spending", systemImage: "eye.slash") }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { book.tab = 2 } label: {
                         Label(book.source == .sample ? "Example data" : book.source.rawValue,
@@ -223,5 +235,33 @@ struct Dashboard: View {
                 }
             }
         }.id(book.source)
+    }
+
+    private var overviewLinks: some View {
+        VStack(spacing: 0) {
+            NavigationLink { InsightsView() } label: {
+                Label("Where did my money go?", systemImage: "chart.bar.xaxis")
+                    .font(.subheadline.bold())
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+            }.padding(.vertical, 15)
+            Divider()
+            Button { book.tab = 3 } label: { RecurringSummary() }.padding(.vertical, 12)
+            Divider()
+            NavigationLink { FinancesView() } label: {
+                Label("Payday to payday", systemImage: "calendar.badge.clock").font(.subheadline.bold())
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+            }.padding(.vertical, 14)
+            if !book.ledger.customLabels.isEmpty {
+                Divider()
+                NavigationLink { PersonalLabels() } label: {
+                    Label("My labels", systemImage: "tag").font(.subheadline.bold())
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+                }.padding(.vertical, 14)
+            }
+        }.buttonStyle(.plain)
+            .padding(.horizontal, 16).background(Color.panel, in: RoundedRectangle(cornerRadius: 22))
     }
 }
