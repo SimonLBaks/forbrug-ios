@@ -21,7 +21,7 @@ final class MerchantTests: XCTestCase {
     }
 
     func testSpecificBrandsWinAndAmbiguousTransfersStayUnclassified() {
-        let cases: [(String, Category)] = [
+        let cases: [(String, ForbrugCore.Category)] = [
             ("Visa WOLT market AALBORG", .groceries), ("MobilePay: Wolt", .dining),
             ("Wolt+", .services), ("VISA NETTO0451", .groceries), ("FØTEX158", .groceries),
             ("SuperBrugsen 31", .groceries), ("Q8 Hobro", .travel),
