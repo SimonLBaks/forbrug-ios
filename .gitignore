@@ -1,0 +1,26 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.private/
+.env*
+*.pem
+*.key
+*.csv
+!Examples/*.csv
+*.ipa
+*.zip
+__pycache__/
+.venv/
+settings.json
+session.json
+dist/
+
+# Machine-specific public enrollment certificate
+/Forbrug.crt
+
+Connector.plist
+*.mobileprovision
+*.p12

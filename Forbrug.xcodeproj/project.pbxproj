@@ -1,0 +1,246 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		244210E48437B6556980A702 = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1640; };
+			buildConfigurationList = 3C05BEEE7303EE3FA7B250FA;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = 4813494D137E1631BBA301D5;
+			productRefGroup = 0A3E27B8CA818264D75C8D81;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (34A04005BCAF206EEC990BD9);
+		};
+		4813494D137E1631BBA301D5 = {
+			isa = PBXGroup;
+			children = (41CF6794BA4200B839C53531, 0A3E27B8CA818264D75C8D81);
+			sourceTree = "<group>";
+		};
+		41CF6794BA4200B839C53531 = {
+			isa = PBXGroup;
+			children = (4E6945C6CB7210A53D32D73E, A1F685793FCBECF3A25DF1FE, 29FBBE4DCB11E7E5F5A3EEBD, 77E39C39E30105E13BF87DF0, E5E87DFEA9FC000D21E76944, BE8600D75A4B93ED5E78F468, 2D38DF71CBB92894431A719B, E45CB0BEF7F583436F93F5C5, 795A02A63DC9C1E86758E98F);
+			path = Forbrug;
+			sourceTree = "<group>";
+		};
+		0A3E27B8CA818264D75C8D81 = {
+			isa = PBXGroup;
+			children = (A172CEDCAE47474B615C54D5);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4E6945C6CB7210A53D32D73E = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Activity.swift";
+			sourceTree = "<group>";
+		};
+		D0F60B3289495C6D18F63525 = {
+			isa = PBXBuildFile;
+			fileRef = 4E6945C6CB7210A53D32D73E;
+		};
+		A1F685793FCBECF3A25DF1FE = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "BankClient.swift";
+			sourceTree = "<group>";
+		};
+		DE19BA7754710418EB2B828F = {
+			isa = PBXBuildFile;
+			fileRef = A1F685793FCBECF3A25DF1FE;
+		};
+		29FBBE4DCB11E7E5F5A3EEBD = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Book.swift";
+			sourceTree = "<group>";
+		};
+		E379C6DBC3A48C52A0A6DF8E = {
+			isa = PBXBuildFile;
+			fileRef = 29FBBE4DCB11E7E5F5A3EEBD;
+		};
+		77E39C39E30105E13BF87DF0 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Merchants.swift";
+			sourceTree = "<group>";
+		};
+		A0CFD2BACB8FE4046E8C4155 = {
+			isa = PBXBuildFile;
+			fileRef = 77E39C39E30105E13BF87DF0;
+		};
+		E5E87DFEA9FC000D21E76944 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Spending.swift";
+			sourceTree = "<group>";
+		};
+		2C5ED2DE92E552F15C223AFE = {
+			isa = PBXBuildFile;
+			fileRef = E5E87DFEA9FC000D21E76944;
+		};
+		BE8600D75A4B93ED5E78F468 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Core/Statement.swift";
+			sourceTree = "<group>";
+		};
+		4A62BA6D772A5747DB02BD39 = {
+			isa = PBXBuildFile;
+			fileRef = BE8600D75A4B93ED5E78F468;
+		};
+		2D38DF71CBB92894431A719B = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "ForbrugApp.swift";
+			sourceTree = "<group>";
+		};
+		10DFF95BD5143730ECBC2D71 = {
+			isa = PBXBuildFile;
+			fileRef = 2D38DF71CBB92894431A719B;
+		};
+		E45CB0BEF7F583436F93F5C5 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "SourcesView.swift";
+			sourceTree = "<group>";
+		};
+		40564ED971B9E8BC880D6CA0 = {
+			isa = PBXBuildFile;
+			fileRef = E45CB0BEF7F583436F93F5C5;
+		};
+		795A02A63DC9C1E86758E98F = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = "Assets.xcassets";
+			sourceTree = "<group>";
+		};
+		6FE0BBEC37407380D400F491 = {
+			isa = PBXBuildFile;
+			fileRef = 795A02A63DC9C1E86758E98F;
+		};
+		A172CEDCAE47474B615C54D5 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Forbrug.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		34A04005BCAF206EEC990BD9 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 268CBE1AF5194DBF401BFB20;
+			buildPhases = (CAF85B0888D78F1F83771A07, CAFD6B725820BD8EFB592E21, E89B30AA1DC30A6AD8C34610);
+			buildRules = ();
+			dependencies = ();
+			name = Forbrug;
+			productName = Forbrug;
+			productReference = A172CEDCAE47474B615C54D5;
+			productType = "com.apple.product-type.application";
+		};
+		CAF85B0888D78F1F83771A07 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (D0F60B3289495C6D18F63525, DE19BA7754710418EB2B828F, E379C6DBC3A48C52A0A6DF8E, A0CFD2BACB8FE4046E8C4155, 2C5ED2DE92E552F15C223AFE, 4A62BA6D772A5747DB02BD39, 10DFF95BD5143730ECBC2D71, 40564ED971B9E8BC880D6CA0);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CAFD6B725820BD8EFB592E21 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E89B30AA1DC30A6AD8C34610 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (6FE0BBEC37407380D400F491);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3C05BEEE7303EE3FA7B250FA = {
+			isa = XCConfigurationList;
+			buildConfigurations = (433548979C024CC63B5F3B8D, B800A40FDE6F0A0218D9BCD2);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		433548979C024CC63B5F3B8D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				CLANG_ENABLE_MODULES = "YES";
+				ENABLE_TESTABILITY = "YES";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = "dwarf";
+			};
+			name = Debug;
+		};
+		B800A40FDE6F0A0218D9BCD2 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = "iphoneos";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				CLANG_ENABLE_MODULES = "YES";
+				ENABLE_TESTABILITY = "NO";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+			name = Release;
+		};
+		268CBE1AF5194DBF401BFB20 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (7EBA50094BFA750F0608695D, 792B3A5FC2586286261D1B60);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7EBA50094BFA750F0608695D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_CFBundleDisplayName = "Forbrug";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Reach your private Forbrug connector to sync transactions.";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.1.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "dk.personal.forbrug.ios";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = "5.0";
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Debug;
+		};
+		792B3A5FC2586286261D1B60 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_CFBundleDisplayName = "Forbrug";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Reach your private Forbrug connector to sync transactions.";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.1.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "dk.personal.forbrug.ios";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = "5.0";
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+			name = Release;
+		};
+	};
+	rootObject = 244210E48437B6556980A702;
+}
