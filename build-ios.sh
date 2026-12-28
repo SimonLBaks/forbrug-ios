@@ -18,10 +18,17 @@ if [[ "${1:-}" == "--unsigned-ipa" ]]; then
   test ! -e "$app/Connector.plist"
   test ! -e "$app/_CodeSignature"
   test ! -e "$app/embedded.mobileprovision"
-  xcrun lipo -verify_arch arm64 "$app/Forbrug"
-  test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$build"
-  test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphoneos
-  ditto -c -k --norsrc --keepParent "$work/Payload" "$work/Forbrug-unsigned.ipa"
+  xcrun lipo "$app/Forbrug" -verify_arch arm64
+  (cd "$work" && /usr/bin/zip -qrX Forbrug-unsigned.ipa Payload)
+  python3 - "$work/Forbrug-unsigned.ipa" "$build" <<'PY'
+import plistlib, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as ipa:
+    info = plistlib.loads(ipa.read("Payload/Forbrug.app/Info.plist"))
+    if info["CFBundleVersion"] != sys.argv[2] or info["DTPlatformName"] != "iphoneos":
+        raise SystemExit("Incorrect build number or platform")
+    if ipa.testzip() is not None:
+        raise SystemExit("Invalid device archive")
+PY
   mv "$work/Forbrug-unsigned.ipa" dist/
   (cd dist && shasum -a 256 Forbrug-unsigned.ipa > SHA256SUMS)
   printf '%s\n' "${GITHUB_SHA:-local}" > dist/revision.txt
