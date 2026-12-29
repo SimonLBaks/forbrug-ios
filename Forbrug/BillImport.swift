@@ -15,11 +15,12 @@ final class SharedBillInbox: ObservableObject {
     @Published private(set) var stage: Stage?
     @Published var skipped = false
     private var reading: URL?
+    private var request: UUID?
 
     func receive(_ url: URL) {
         guard url.isFileURL else { return }
         switch stage {
-        case .reading, .review:
+        case .reading, .review, .imported:
             // Never replace an open draft or delete a copy still being read.
             guard reading != url else { return }
             skipped = true
@@ -27,6 +28,8 @@ final class SharedBillInbox: ObservableObject {
             return
         default: break
         }
+        let token = UUID()
+        request = token
         reading = url
         stage = .reading
         Task {
@@ -39,6 +42,9 @@ final class SharedBillInbox: ObservableObject {
                     return .problem("Couldn’t open the shared PDF. Share it again or import the saved PDF under Betalingsservice.")
                 }
             }.value
+            // A provider can finish after the user closed a stalled import.
+            guard request == token else { return }
+            request = nil
             reading = nil
             stage = result
         }
@@ -47,6 +53,8 @@ final class SharedBillInbox: ObservableObject {
     func imported(_ month: String) { stage = .imported(month) }
 
     func close() {
+        request = nil
+        reading = nil
         skipped = false
         stage = nil
     }
@@ -61,7 +69,10 @@ struct SharedBillScreen: View {
             Color.canvas.ignoresSafeArea()
             switch inbox.stage {
             case .reading:
-                ProgressView("Checking PDF…")
+                VStack(spacing: 18) {
+                    ProgressView("Checking PDF…")
+                    Button("Cancel", action: inbox.close)
+                }
             case .review(let statement):
                 if book.source == .bank {
                     BillPreview(statement: statement, onCancel: inbox.close) {
@@ -96,10 +107,10 @@ struct SharedBillScreen: View {
             case nil: EmptyView()
             }
         }
-        .alert("Another PDF is already open", isPresented: $inbox.skipped) {
+        .alert("Another statement is open", isPresented: $inbox.skipped) {
             Button("OK") {}
         } message: {
-            Text("Finish or cancel the current import, then share the other PDF again.")
+            Text("Close the current bill screen, then share the other PDF again.")
         }
     }
 }
