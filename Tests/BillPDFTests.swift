@@ -63,5 +63,57 @@ final class BillPDFTests: XCTestCase {
         }
         XCTAssertThrowsError(try BillPDF.parse(Data(count: BillPDF.byteLimit + 1)))
     }
+
+    func testSharedPDFReusesPreviewAndOnlyRemovesPrivateCopies() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let inbox = root.appendingPathComponent("Inbox", isDirectory: true)
+        let provider = root.appendingPathComponent("Provider/Inbox", isDirectory: true)
+        try files.createDirectory(at: inbox, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        try files.createDirectory(at: provider, withIntermediateDirectories: true)
+        let source = provider.appendingPathComponent("Example.PDF")
+        let copy = inbox.appendingPathComponent("Example.PDF")
+        let bytes = try sample()
+        try bytes.write(to: source)
+        try files.copyItem(at: source, to: copy)
+        let fromFiles = try BillPDF.read(source)
+        let sharedSource = try BillPDF.readShared(source, inboxes: [inbox])
+        let sharedCopy = try BillPDF.readShared(copy, inboxes: [inbox])
+        XCTAssertEqual(fromFiles.totalOre, sharedCopy.totalOre)
+        XCTAssertEqual(sharedSource.bills.map(\.payee), sharedCopy.bills.map(\.payee))
+        XCTAssertEqual(sharedCopy.bills.count, 2)
+        XCTAssertFalse(files.fileExists(atPath: copy.path))
+        let noExtension = inbox.appendingPathComponent("Statement")
+        try files.copyItem(at: source, to: noExtension)
+        XCTAssertEqual(try BillPDF.readShared(noExtension, inboxes: [inbox]).totalOre, fromFiles.totalOre)
+        XCTAssertFalse(files.fileExists(atPath: noExtension.path))
+        XCTAssertEqual(try Data(contentsOf: source), bytes)
+    }
+
+    func testBadShareCleansOnlyTheDeliveredCopy() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let folder = root.appendingPathComponent("Test-Inbox", isDirectory: true)
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let invalid = folder.appendingPathComponent("Invalid.pdf")
+        let sibling = folder.appendingPathComponent("Sibling.pdf")
+        let outside = root.appendingPathComponent("Other.pdf")
+        let link = folder.appendingPathComponent("Link.pdf")
+        try sample(total: "232,95").write(to: invalid)
+        try sample().write(to: sibling)
+        try files.copyItem(at: sibling, to: outside)
+        try files.createSymbolicLink(at: link, withDestinationURL: outside)
+        XCTAssertThrowsError(try BillPDF.readShared(invalid, inboxes: [folder]))
+        XCTAssertFalse(files.fileExists(atPath: invalid.path))
+        BillPDF.discardInboxCopy(link, inboxes: [folder])
+        XCTAssertTrue(files.fileExists(atPath: link.path))
+        XCTAssertTrue(files.fileExists(atPath: outside.path))
+        XCTAssertTrue(files.fileExists(atPath: sibling.path))
+        let nonFile = try XCTUnwrap(URL(string: "example:statement.pdf"))
+        XCTAssertThrowsError(try BillPDF.readShared(nonFile, inboxes: [folder]))
+        XCTAssertThrowsError(try BillPDF.readShared(folder, inboxes: [folder]))
+    }
 }
 #endif

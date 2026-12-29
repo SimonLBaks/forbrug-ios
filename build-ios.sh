@@ -30,6 +30,12 @@ with zipfile.ZipFile(sys.argv[1]) as ipa:
         raise SystemExit("Bank refresh is missing from this build")
     if not info.get("NSFaceIDUsageDescription") or not info.get("NSMotionUsageDescription"):
         raise SystemExit("Missing privacy purpose strings")
+    documents = info.get("CFBundleDocumentTypes", [])
+    if (len(documents) != 1 or documents[0].get("LSItemContentTypes") != ["com.adobe.pdf"]
+        or documents[0].get("CFBundleTypeRole") != "Viewer"
+        or documents[0].get("LSHandlerRank") != "Alternate"
+        or not info.get("LSSupportsOpeningDocumentsInPlace") or info.get("UIFileSharingEnabled")):
+        raise SystemExit("Unexpected PDF import configuration")
     if ipa.testzip() is not None:
         raise SystemExit("Invalid device archive")
 PY

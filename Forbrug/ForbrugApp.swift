@@ -6,6 +6,7 @@ struct ForbrugApp: App {
     @UIApplicationDelegateAdaptor(RefreshDelegate.self) private var delegate
     @StateObject private var book = Book.shared
     @StateObject private var privacy = Privacy()
+    @StateObject private var sharedBills = SharedBillInbox()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -28,6 +29,11 @@ struct ForbrugApp: App {
                         RecurringView().tabItem { Label("Recurring", systemImage: "repeat.circle.fill") }.tag(3)
                         SourcesView().tabItem { Label("Data", systemImage: "building.columns.fill") }.tag(2)
                     }
+                    .allowsHitTesting(sharedBills.stage == nil)
+                    .accessibilityHidden(sharedBills.stage != nil)
+                    if sharedBills.stage != nil {
+                        SharedBillScreen(inbox: sharedBills)
+                    }
                 }
                 if phase != .active {
                     Color.canvas.ignoresSafeArea()
@@ -37,6 +43,7 @@ struct ForbrugApp: App {
             .environmentObject(book)
             .environmentObject(privacy)
             .tint(Color.pine)
+            .onOpenURL { url in sharedBills.receive(url) }
             .onChange(of: phase, initial: true) { _, value in
                 privacy.phase(value)
                 if value == .active {

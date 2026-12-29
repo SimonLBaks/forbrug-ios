@@ -8,12 +8,67 @@ enum BillPDF {
     static let byteLimit = 12_000_000
 
     static func read(_ url: URL) throws -> BillStatement {
-        guard url.isFileURL else { throw BillStatementError.layout }
+        try parse(contents(of: url))
+    }
+
+    // A provider can give us a security-scoped original or let iOS deliver
+    // a disposable copy. Only a copy in our own system inbox may be removed.
+    static var appInboxes: [URL] {
+        let files = FileManager.default
+        var folders = files.urls(for: .documentDirectory, in: .userDomainMask)
+            .map { $0.appendingPathComponent("Inbox", isDirectory: true) }
+        if let identifier = Bundle.main.bundleIdentifier {
+            folders.append(files.temporaryDirectory.appendingPathComponent(identifier + "-Inbox", isDirectory: true))
+        }
+        return folders
+    }
+
+    static func readShared(_ url: URL, inboxes: [URL] = appInboxes) throws -> BillStatement {
+        let data: Data
+        do {
+            defer { discardInboxCopy(url, inboxes: inboxes) }
+            data = try contents(of: url)
+        }
+        return try parse(data)
+    }
+
+    private static func localPDF(_ url: URL) -> Bool {
+        url.isFileURL && ["", "localhost"].contains(url.host?.lowercased() ?? "")
+            && url.path.hasPrefix("/") && !url.hasDirectoryPath
+            && (url.pathExtension.isEmpty || url.pathExtension.lowercased() == "pdf")
+    }
+
+    static func discardInboxCopy(_ url: URL, inboxes: [URL] = appInboxes) {
+        guard localPDF(url),
+              let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true else { return }
+        let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
+        guard inboxes.contains(where: { folder in
+            let base = folder.deletingLastPathComponent().resolvingSymlinksInPath()
+            return base.appendingPathComponent(folder.lastPathComponent).standardizedFileURL.path == parent
+        }) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private static func contents(of url: URL) throws -> Data {
+        guard localPDF(url) else { throw BillStatementError.layout }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        return try parse(try handle.read(upToCount: byteLimit + 1) ?? Data())
+        var failure: NSError?
+        var result: Result<Data, Error> = .failure(BillStatementError.layout)
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &failure) { location in
+            result = Result {
+                let info = try location.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+                guard info.isRegularFile == true, info.isSymbolicLink != true else { throw BillStatementError.layout }
+                guard (info.fileSize ?? 0) <= byteLimit else { throw BillStatementError.size }
+                let handle = try FileHandle(forReadingFrom: location)
+                defer { try? handle.close() }
+                return try handle.read(upToCount: byteLimit + 1) ?? Data()
+            }
+        }
+        if let failure { throw failure }
+        return try result.get()
     }
 
     static func parse(_ bytes: Data) throws -> BillStatement {

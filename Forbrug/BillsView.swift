@@ -5,6 +5,10 @@ struct BillsView: View {
     @State private var selectedMonth: String?
     @State private var confirmRemoval = false
 
+    init(initialMonth: String? = nil) {
+        _selectedMonth = State(initialValue: initialMonth)
+    }
+
     var body: some View {
         let statuses = book.recurringReport.billStatuses
         let months = Set(statuses.map(\.bill.month)).sorted()
@@ -45,7 +49,7 @@ struct BillsView: View {
             } else {
                 Section {
                     ContentUnavailableView("See bills before they’re due", systemImage: "calendar.badge.clock",
-                        description: Text("Open your Betalingsoversigt in e-Boks. Tap ••• → Del → Gem i Arkiver, then choose the PDF here."))
+                        description: Text("Open your Betalingsoversigt in e-Boks and tap ••• → Del → Forbrug. You can also choose a PDF from Files here."))
                 }
                 importSection
             }
@@ -58,7 +62,7 @@ struct BillsView: View {
         Section {
             BillImportButton { month in selectedMonth = month }
         } footer: {
-            Text("Forbrug reads the PDF on your iPhone. Only bank transactions count toward spending.")
+            Text("You can also share a PDF from e-Boks with ••• → Del → Forbrug. Forbrug reads it on your iPhone. Only bank transactions count toward spending.")
         }
     }
 

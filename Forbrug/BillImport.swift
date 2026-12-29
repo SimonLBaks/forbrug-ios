@@ -1,6 +1,109 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Lives above the tabs so a cold launch, an app lock or an open editor
+/// doesn't consume a document intended for the monthly bill preview.
+@MainActor
+final class SharedBillInbox: ObservableObject {
+    enum Stage {
+        case reading
+        case review(BillStatement)
+        case imported(String)
+        case problem(String)
+    }
+
+    @Published private(set) var stage: Stage?
+    @Published var skipped = false
+    private var reading: URL?
+
+    func receive(_ url: URL) {
+        guard url.isFileURL else { return }
+        switch stage {
+        case .reading, .review:
+            // Never replace an open draft or delete a copy still being read.
+            guard reading != url else { return }
+            skipped = true
+            Task.detached { BillPDF.discardInboxCopy(url) }
+            return
+        default: break
+        }
+        reading = url
+        stage = .reading
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { () -> Stage in
+                do {
+                    return .review(try BillPDF.readShared(url))
+                } catch let error as BillStatementError {
+                    return .problem(error.localizedDescription)
+                } catch {
+                    return .problem("Couldn’t open the shared PDF. Share it again or import the saved PDF under Betalingsservice.")
+                }
+            }.value
+            reading = nil
+            stage = result
+        }
+    }
+
+    func imported(_ month: String) { stage = .imported(month) }
+
+    func close() {
+        skipped = false
+        stage = nil
+    }
+}
+
+struct SharedBillScreen: View {
+    @EnvironmentObject private var book: Book
+    @ObservedObject var inbox: SharedBillInbox
+
+    var body: some View {
+        ZStack {
+            Color.canvas.ignoresSafeArea()
+            switch inbox.stage {
+            case .reading:
+                ProgressView("Checking PDF…")
+            case .review(let statement):
+                if book.source == .bank {
+                    BillPreview(statement: statement, onCancel: inbox.close) {
+                        inbox.imported(statement.month)
+                    }
+                } else {
+                    ContentUnavailableView {
+                        Label("Betalingsservice", systemImage: "calendar.badge.clock")
+                    } description: {
+                        Text("Bills are saved with Bank. Switch to Bank to review this statement before importing.")
+                    } actions: {
+                        Button("Switch to Bank and review") { book.select(.bank) }
+                            .buttonStyle(.borderedProminent).disabled(book.busy)
+                        Button("Cancel", action: inbox.close)
+                    }
+                }
+            case .imported(let month):
+                NavigationStack {
+                    BillsView(initialMonth: month)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done", action: inbox.close) }
+                        }
+                }
+            case .problem(let message):
+                ContentUnavailableView {
+                    Label("No bills imported", systemImage: "doc.badge.ellipsis")
+                } description: {
+                    Text(message)
+                } actions: {
+                    Button("Close", action: inbox.close).buttonStyle(.borderedProminent)
+                }
+            case nil: EmptyView()
+            }
+        }
+        .alert("Another PDF is already open", isPresented: $inbox.skipped) {
+            Button("OK") {}
+        } message: {
+            Text("Finish or cancel the current import, then share the other PDF again.")
+        }
+    }
+}
+
 struct BillImportButton: View {
     @EnvironmentObject private var book: Book
     @State private var picking = false
@@ -52,7 +155,7 @@ struct BillImportButton: View {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
         .sheet(item: $preview) { item in
-            BillPreview(statement: item.statement) {
+            BillPreview(statement: item.statement, onCancel: { preview = nil }) {
                 preview = nil
                 onImport(item.statement.month)
             }
@@ -63,15 +166,16 @@ struct BillImportButton: View {
 private struct BillPreview: View {
     @EnvironmentObject private var book: Book
     @Environment(\.scenePhase) private var phase
-    @Environment(\.dismiss) private var dismiss
     @State private var bills: [ScheduledBill]
     @State private var confirming = false
     @State private var failed = false
     let statement: BillStatement
+    let onCancel: () -> Void
     let onSave: () -> Void
 
-    init(statement: BillStatement, onSave: @escaping () -> Void) {
+    init(statement: BillStatement, onCancel: @escaping () -> Void, onSave: @escaping () -> Void) {
         self.statement = statement
+        self.onCancel = onCancel
         self.onSave = onSave
         _bills = State(initialValue: statement.bills)
     }
@@ -89,7 +193,7 @@ private struct BillPreview: View {
                     Label("Amounts match the printed total", systemImage: "checkmark.circle.fill")
                         .font(.subheadline).foregroundStyle(Color.pine)
                 } footer: {
-                    Text("Check the dates, payees and amounts. Tap a payee to correct the name. Forbrug saves only the schedule on this phone. The original file stays in Files.")
+                    Text("Check the dates, payees and amounts. Tap a payee to correct the name. Forbrug saves only the schedule on this phone.")
                 }
                 Section("Scheduled payments") {
                     ForEach($bills) { $bill in
@@ -111,7 +215,7 @@ private struct BillPreview: View {
             }
             .scrollContentBackground(.hidden).background(Color.canvas)
             .navigationTitle("Review bills").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) } }
             .safeAreaInset(edge: .bottom) {
                 Button {
                     if replacing { confirming = true } else { save() }

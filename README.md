@@ -10,14 +10,14 @@ A change to an individual payment takes priority over a saved merchant rule. Rec
 
 ## Betalingsservice bills in version 0.3
 
-1. Open a monthly **Betalingsoversigt** in e-Boks and choose **••• → Del → Gem i Arkiver**. Choose **On My iPhone** to keep the PDF local.
-2. Select **Bank** under **Data**, then open **Recurring → Betalingsservice → Import Betalingsoversigt PDF**. Choose one monthly PDF with selectable Danish text. Scans, password-protected files and unsupported layouts can fail to import.
+1. In version 0.3.1 or later, open a monthly **Betalingsoversigt** in e-Boks. Tap **••• → Del** and choose **Forbrug** in the row of apps. Look under **Mere** if needed. If Forbrug is locked, unlock it. If you have another data source selected, choose **Switch to Bank and review**.
+2. If the sending app does not offer a PDF to Forbrug, choose **Gem i Arkiver → På min iPhone**. In Forbrug, select **Bank** under **Data**, then open **Recurring → Betalingsservice → Import Betalingsoversigt PDF**. Both routes require one monthly PDF with selectable Danish text. Scans, password-protected files and unsupported layouts can fail to import.
 3. Check every payee, date and amount against the statement before saving. Forbrug verifies the printed account totals and lets you correct payee names. Replacing a month replaces its entire schedule, including any edits. Other months and bank transactions stay unchanged.
 4. Open an imported bill to review its category or bank match. Forbrug looks for a unique debit with a matching payee and amount within three days of the due date. A missing or ambiguous match stays pending. Check the bank for final payment status. Increases are shown when a single prior-month payment can be compared.
 
 Only booked transactions count as spending. Upcoming and payday estimates include scheduled bills in the selected date range. A nearby estimate for the same payee gives way to the statement. A difference in merchant names can prevent a match, so check the names if a bill appears twice. The estimated monthly and annual plan totals still describe recurring patterns in booked history.
 
-The PDF is read on the phone and the app saves only the confirmed schedule in the protected Bank ledger. The original stays in Files until you remove it. Forbrug has no e-Boks login or access to other messages. Import a new PDF each month. Importing, editing or removing bills never initiates, changes or cancels bank payments.
+The PDF is read on the phone and the app saves only the confirmed schedule in the protected Bank ledger. Sharing directly requires no manual save to Files. The app removes temporary PDF copies delivered to its own inbox. The original in the sending app or Files stays unchanged. Forbrug has no e-Boks login or access to other messages. Import a new PDF each month. Importing, editing or removing bills never initiates, changes or cancels bank payments.
 
 ## Version 0.2
 
