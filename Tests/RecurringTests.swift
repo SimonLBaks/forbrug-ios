@@ -104,3 +104,37 @@ final class RecurringTests: XCTestCase {
         XCTAssertTrue(RecurrenceReport(ledger: ledger, today: "2025-02-15").payments.isEmpty)
     }
 }
+
+extension RecurringTests {
+    func testStatementReplacesAnEstimateAcrossPaydayAndSkipsPaidBills() throws {
+        var ledger = Ledger()
+        try ledger.merge([
+            Posting(id: "first", day: "2025-03-19", text: "Spotify", ore: -5500),
+            Posting(id: "second", day: "2025-04-19", text: "Spotify", ore: -5500)
+        ])
+        let changed = ScheduledBill(day: "2025-05-21", payee: "Spotify A/S", ore: 6200)
+        let other = ScheduledBill(day: "2025-05-21", payee: "Orchid Branch", ore: 6200)
+        try ledger.replaceBills([changed, other], for: "2025-05")
+        var report = RecurrenceReport(ledger: ledger, today: "2025-05-10")
+        XCTAssertTrue(report.expected(from: "2025-05-10", until: "2025-05-20").isEmpty)
+        XCTAssertEqual(report.upcoming.map(\.ore), [6200, 6200])
+        XCTAssertEqual(Set(report.upcoming.map(\.id)), [changed.id.uuidString, other.id.uuidString])
+        XCTAssertEqual(ledger.summary(month: "2025-05").total, 0)
+        try ledger.merge([Posting(id: "paid", day: "2025-05-20", text: "BS Spotify", ore: -6200)])
+        report = RecurrenceReport(ledger: ledger, today: "2025-05-20")
+        XCTAssertEqual(report.upcoming.map(\.name), ["Orchid Branch"])
+        XCTAssertEqual(ledger.summary(month: "2025-05").total, 6200)
+    }
+
+    func testScheduledOnlyAndIdenticalBillsUseDistinctIDs() throws {
+        var ledger = Ledger()
+        let bills = (0..<2).map { _ in ScheduledBill(day: "2028-07-12", payee: "Orange Club", ore: 2900) }
+        try ledger.replaceBills(bills, for: "2028-07")
+        let report = RecurrenceReport(ledger: ledger, today: "2028-07-01")
+        XCTAssertEqual(report.monthlyOre, 0)
+        XCTAssertEqual(report.upcoming.map(\.day), ["2028-07-12", "2028-07-12"])
+        XCTAssertEqual(Set(report.upcoming.map(\.id)).count, 2)
+        XCTAssertEqual(report.expected(from: "2028-07-12", until: "2028-07-13").count, 2)
+        XCTAssertTrue(report.expected(from: "2028-07-13", until: "2028-08-01").isEmpty)
+    }
+}

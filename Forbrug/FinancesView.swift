@@ -40,7 +40,7 @@ struct FinancesView: View {
                 }.padding(.vertical, 8)
                 LabeledContent("Money in", value: DKK.format(period.credits))
                 LabeledContent("Already spent", value: DKK.format(period.spending))
-                LabeledContent("Upcoming recurring", value: DKK.format(reserve))
+                LabeledContent("Upcoming payments", value: DKK.format(reserve))
             } footer: {
                 Text("An estimate from saved transactions through \(date). It includes incoming refunds and excludes recognized own-account transfers. Starting balances, pending card purchases and unrecognized bills are missing. Check balances in your bank.")
             }
@@ -49,7 +49,7 @@ struct FinancesView: View {
                     ForEach(upcoming) { item in
                         VStack(alignment: .leading, spacing: 4) {
                             LabeledContent(item.name, value: DKK.format(item.ore))
-                            Text(item.day).font(.caption).foregroundStyle(.secondary)
+                            Text("\(item.day) · \(item.sourceLabel)").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }

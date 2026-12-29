@@ -112,7 +112,7 @@ struct RecurringPayment: Identifiable {
         var cycle = 1
         while let date = cadence.advance(lastDate, by: cycle, anchor: anchor), date < end {
             if date >= start {
-                result.append(ExpectedPayment(payment: self, day: BillingDay.string(date)))
+                result.append(.estimate(self, BillingDay.string(date)))
             }
             cycle += 1
         }
@@ -120,12 +120,44 @@ struct RecurringPayment: Identifiable {
     }
 }
 
-struct ExpectedPayment: Identifiable {
-    let payment: RecurringPayment
-    let day: String
-    var id: String { payment.id + "|" + day }
-    var ore: Int { payment.ore }
-    var name: String { payment.name }
+enum ExpectedPayment: Identifiable {
+    case estimate(RecurringPayment, String)
+    case scheduled(ScheduledBill)
+
+    var day: String {
+        switch self {
+        case .estimate(_, let day): return day
+        case .scheduled(let bill): return bill.day
+        }
+    }
+
+    var id: String {
+        switch self {
+        case .estimate(let payment, let day): return payment.id + "|" + day
+        case .scheduled(let bill): return bill.id.uuidString
+        }
+    }
+
+    var ore: Int {
+        switch self {
+        case .estimate(let payment, _): return payment.ore
+        case .scheduled(let bill): return bill.ore
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .estimate(let payment, _): return payment.name
+        case .scheduled(let bill): return bill.payee
+        }
+    }
+
+    var sourceLabel: String {
+        switch self {
+        case .estimate(let payment, _): return payment.cadence.rawValue + " estimate"
+        case .scheduled: return "Betalingsservice"
+        }
+    }
 }
 
 struct RecurrenceReport {
@@ -139,6 +171,7 @@ struct RecurrenceReport {
     let payments: [RecurringPayment]
     let subscriptions: [RecurringPayment]
     let bills: [RecurringPayment]
+    let billStatuses: [BillStatus]
     let upcoming: [ExpectedPayment]
     let annualOre: Int
     var monthlyOre: Int { annualOre / 12 + (annualOre % 12 >= 6 ? 1 : 0) }
@@ -149,6 +182,7 @@ struct RecurrenceReport {
         payments = patterns
         subscriptions = patterns.filter { $0.kind == .subscription }
         bills = patterns.filter { $0.kind == .bill }
+        billStatuses = ledger.billStatuses
         let active = subscriptions + bills
         annualOre = active.reduce(0) { total, payment in
             // Annualizing weekly payments magnifies the normal ledger bounds.
@@ -156,7 +190,7 @@ struct RecurrenceReport {
         }
         if let date = BillingDay.date(today),
            let end = BillingDay.calendar.date(byAdding: .day, value: 31, to: date) {
-            upcoming = Self.schedule(active, from: date, until: end)
+            upcoming = Self.schedule(active, statements: billStatuses, from: date, until: end)
         } else {
             upcoming = []
         }
@@ -166,12 +200,40 @@ struct RecurrenceReport {
     func expected(from: String, until: String) -> [ExpectedPayment] {
         guard let first = BillingDay.date(max(from, asOf)), let last = BillingDay.date(until),
               first < last else { return [] }
-        return Self.schedule(subscriptions + bills, from: first, until: last)
+        return Self.schedule(subscriptions + bills, statements: billStatuses, from: first, until: last)
     }
 
-    private static func schedule(_ payments: [RecurringPayment], from: Date, until: Date) -> [ExpectedPayment] {
-        payments.flatMap { $0.expected(from: from, until: until) }
-            .sorted { $0.day == $1.day ? $0.id < $1.id : $0.day < $1.day }
+    private static func schedule(_ payments: [RecurringPayment], statements: [BillStatus],
+                                 from: Date, until: Date) -> [ExpectedPayment] {
+        let start = BillingDay.string(from)
+        let end = BillingDay.string(until)
+        var result = statements.compactMap { status -> ExpectedPayment? in
+            let bill = status.bill
+            guard status.matched == nil, bill.day >= start, bill.day < end else { return nil }
+            return .scheduled(bill)
+        }
+        // Check a few days either side of the window as well. A change of due
+        // date can move the actual payment across a payday or month boundary.
+        let nearby = statements.compactMap { status -> (ScheduledBill, Date)? in
+            guard let date = BillingDay.date(status.bill.day),
+                  BillingDay.distance(from, date) >= -6, BillingDay.distance(until, date) <= 6 else { return nil }
+            return (status.bill, date)
+        }
+        for payment in payments {
+            let guesses = payment.expected(from: from, until: until)
+            let tolerance = payment.cadence.weeklySchedule ? 2 : 6
+            for guess in guesses {
+                guard let date = BillingDay.date(guess.day) else { continue }
+                // A statement supersedes the estimate even when the price changed.
+                let covered = nearby.contains { bill, due in
+                    abs(BillingDay.distance(date, due)) <= tolerance &&
+                    (ScheduledBill.samePayee(bill.payee, payment.history[0].text) ||
+                     ScheduledBill.samePayee(bill.payee, payment.name))
+                }
+                if !covered { result.append(guess) }
+            }
+        }
+        return result.sorted { $0.day == $1.day ? $0.id < $1.id : $0.day < $1.day }
     }
 
     /// Group recognized aliases across terminal references. For unknown

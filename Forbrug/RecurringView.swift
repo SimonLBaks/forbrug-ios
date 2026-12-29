@@ -63,6 +63,23 @@ struct RecurringView: View {
         let report = book.recurringReport
         NavigationStack {
             List {
+                if book.source == .bank {
+                    Section {
+                        NavigationLink {
+                            BillsView()
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Betalingsservice").font(.headline)
+                                    Text(report.billStatuses.isEmpty ? "Import your monthly PDF" : "Scheduled, paid and pending bills")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "calendar.badge.clock").foregroundStyle(Color.pine)
+                            }
+                        }
+                    }
+                }
                 Section {
                     RecurringOverview(report: report)
                 } header: {
@@ -80,7 +97,7 @@ struct RecurringView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
-                if report.payments.isEmpty {
+                if report.payments.isEmpty && page != .upcoming {
                     Section {
                         ContentUnavailableView("No repeating payments yet", systemImage: "repeat",
                             description: Text("Look here after two or more similar payments to the same provider. More history helps distinguish a plan from an occasional purchase."))
@@ -144,14 +161,19 @@ struct RecurringView: View {
     @ViewBuilder private func upcoming(_ report: RecurrenceReport) -> some View {
         let items = report.upcoming
         Section {
-            LabeledContent("Next 31 days", value: DKK.format(items.reduce(0) { $0 + $1.ore }))
+            LabeledContent("Next 31 days", value: DKK.format(items.reduce(0) { total, item in
+                total > Int.max - item.ore ? Int.max : total + item.ore
+            }))
                 .font(.headline).monospacedDigit()
             if items.isEmpty {
                 Text("No payments expected in this window.").foregroundStyle(.secondary)
             }
             ForEach(items) { item in
                 NavigationLink {
-                    RecurringDetails(id: item.payment.id)
+                    switch item {
+                    case .estimate(let payment, _): RecurringDetails(id: payment.id)
+                    case .scheduled(let bill): BillDetailView(id: bill.id)
+                    }
                 } label: {
                     HStack(spacing: 12) {
                         VStack(spacing: 0) {
@@ -164,7 +186,7 @@ struct RecurringView: View {
                         .accessibilityLabel(billingDate(item.day))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.name).font(.subheadline.bold()).lineLimit(2)
-                            Text(item.payment.cadence.rawValue).font(.caption).foregroundStyle(.secondary)
+                            Text(item.sourceLabel).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 2)
                         Text(DKK.format(item.ore)).font(.subheadline.bold()).monospacedDigit()
@@ -173,7 +195,7 @@ struct RecurringView: View {
                 }
             }
         } footer: {
-            Text("Starting \(billingDate(report.asOf)). Each date is an estimate based on previous booking days.")
+            Text("Starting \(billingDate(report.asOf)). Imported bill dates come from the statement. Other dates are estimates from earlier payments.")
         }
     }
 

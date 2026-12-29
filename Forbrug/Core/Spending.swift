@@ -82,14 +82,16 @@ enum Category: String, CaseIterable, Identifiable, Codable {
         (.cash, ["hæveautomat", "kontanthævning", "atm withdrawal"]),
         (.housing, ["husleje", "boligforening", "realkredit", "leje bolig", "rent payment", "boligselskab"]),
         (.pets, ["dyrlæge", "dyreklinik", "dyrehospital"]),
-        (.insurance, ["forsikring", "forsikringer"]),
+        (.insurance, ["forsikring", "forsikringer", "a kasse", "arbejdsløshedskasse", "sygeforsikring", "sygeforsikringen"]),
         (.care, ["apotek", "tandlæge", "fysioterapi", "kiropraktor", "frisør", "optiker"]),
         (.dining, ["café", "cafe", "pizzeria", "restaurant", "sushi", "pizzaria", "grillbar", "kaffebar"]),
         (.groceries, ["bageri", "købmand", "supermarked", "grønthandler", "slagter"]),
         (.holidays, ["hotel", "vandrerhjem", "campingplads"]),
-        (.travel, ["parkering", "parkeringshus", "taxa", "taxi", "bilsyn", "bilvask"]),
-        (.bills, ["fjernvarme", "vandværk", "elselskab", "bredbånd"]),
-        (.leisure, ["biograf", "teater", "museum", "svømmehal"])
+        (.travel, ["parkering", "parkeringshus", "taxa", "taxi", "bilsyn", "bilvask",
+                   "motoropkrævning", "ejerafgift", "vægtafgift", "motorstyrelsen"]),
+        (.bills, ["fjernvarme", "vandværk", "elselskab", "bredbånd", "varmeværk", "vandforsyning",
+                  "studielån", "studiegæld", "su lån", "fagforening", "licens", "renovation"]),
+        (.leisure, ["biograf", "teater", "museum", "svømmehal", "fitnesscenter", "fitness", "gym", "idrætsforening"])
     ]
 
     static func suggest(_ text: String, mcc: String? = nil) -> Category {
@@ -150,12 +152,13 @@ struct Ledger: Codable {
     var reviewState = ReviewState()
     var recurrence = RecurrenceState()
     var finances = FinanceSettings()
+    var scheduledBills: [ScheduledBill] = []
 
     init() {}
 
     // Version 1 archives contain only rows, rules and overrides.
     private enum CodingKeys: String, CodingKey {
-        case rows, rules, overrides, reviewState, recurrence, finances
+        case rows, rules, overrides, reviewState, recurrence, finances, scheduledBills
     }
 
     init(from decoder: Decoder) throws {
@@ -166,6 +169,9 @@ struct Ledger: Codable {
         reviewState = try c.decodeIfPresent(ReviewState.self, forKey: .reviewState) ?? ReviewState()
         recurrence = try c.decodeIfPresent(RecurrenceState.self, forKey: .recurrence) ?? RecurrenceState()
         finances = try c.decodeIfPresent(FinanceSettings.self, forKey: .finances) ?? FinanceSettings()
+        scheduledBills = try c.decodeIfPresent([ScheduledBill].self, forKey: .scheduledBills) ?? []
+        guard scheduledBills.count <= DKK.maxRows, scheduledBills.allSatisfy(\.isValid),
+              Set(scheduledBills.map(\.id)).count == scheduledBills.count else { throw LedgerError.invalid }
     }
 
     func overrideCategory(_ row: Posting) -> Category? { overrides[row.id] }

@@ -29,6 +29,17 @@ struct SourcesView: View {
                 }
                 bank
                 if book.address != nil { automation }
+                if book.source == .bank {
+                    Section {
+                        NavigationLink {
+                            BillsView()
+                        } label: {
+                            Label("Betalingsservice", systemImage: "calendar.badge.clock")
+                        }
+                    } footer: {
+                        Text("Import a monthly Betalingsoversigt PDF and check which bills have been paid.")
+                    }
+                }
                 privacySettings
                 Section {
                     Button { picker = true } label: {
@@ -42,7 +53,7 @@ struct SourcesView: View {
                         clear = true
                     }
                 } footer: {
-                    Text("Clears transactions, rules, labels and recurring choices for this source. Clearing bank data also turns off automatic refresh. Disconnect separately to close bank access.")
+                    Text("Clears transactions, rules, labels, imported bills and recurring choices for this source. Clearing bank data also turns off automatic refresh. Disconnect separately to close bank access.")
                 }
             }
             .disabled(book.busy || importing)
