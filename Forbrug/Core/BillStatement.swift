@@ -38,7 +38,10 @@ struct BillStatement {
 
     static func parse(_ text: String) throws -> BillStatement {
         guard text.utf8.count <= 1_000_000 else { throw BillStatementError.size }
-        let raw = text.split(whereSeparator: { $0.isNewline })
+        // Preserve page boundaries so a recipient's name on the next page
+        // cannot silently become the payee of a truncated payment heading.
+        let raw = text.replacingOccurrences(of: "\u{0c}", with: "\n<PAGE>\n")
+            .split(whereSeparator: { $0.isNewline })
         guard raw.count <= 15_000 else { throw BillStatementError.size }
         let lines = try raw.compactMap { row -> String? in
             guard row.utf8.count <= 2_000 else { throw BillStatementError.size }
@@ -151,7 +154,9 @@ struct BillStatement {
                 .trimmingCharacters(in: CharacterSet(charactersIn: " ,:-./"))
         }
         let upper = line.uppercased()
-        guard name.count <= 160, name.contains(where: { $0.isLetter }),
+        guard upper != "<PAGE>", !upper.hasPrefix("SIDE "), !upper.hasPrefix("FRA "),
+              period.firstMatch(in: upper, range: NSRange(upper.startIndex..., in: upper)) == nil,
+              name.count <= 160, name.contains(where: { $0.isLetter }),
               name.rangeOfCharacter(from: .controlCharacters) == nil,
               !upper.contains("BETALES"), !upper.contains("BETALINGSOVERSIGT"),
               !upper.hasPrefix("I ALT"), !upper.hasPrefix("IALT"), !upper.hasPrefix("OVERFØRT"),

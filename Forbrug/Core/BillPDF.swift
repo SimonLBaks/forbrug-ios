@@ -32,7 +32,7 @@ enum BillPDF {
                 return try rows(from: page)
             }
             guard text.utf8.count + contents.utf8.count < 1_000_000 else { throw BillStatementError.size }
-            text += contents + "\n"
+            text += contents + "\u{0c}"
         }
         return try BillStatement.parse(text)
     }

@@ -213,6 +213,7 @@ struct BillDetailView: View {
 
 private struct BillEditor: View {
     @EnvironmentObject private var book: Book
+    @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     let original: ScheduledBill
     @State private var draft: ScheduledBill
@@ -251,6 +252,9 @@ private struct BillEditor: View {
             .alert("Couldn’t save this bill. Close and reopen the details to try again.", isPresented: $saveError) {
                 Button("OK") {}
             }
+        }
+        .overlay {
+            if phase != .active { Color.canvas.ignoresSafeArea() }
         }
     }
 

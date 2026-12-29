@@ -90,6 +90,8 @@ final class BillStatementTests: XCTestCase {
             ("1.020,25", "1.02,25"), ("1.020,25", "-1.020,25"),
             ("10,05 kr.", "10,05 EUR"), ("10,05 kr.", "0,00"),
             ("Forening Ø", "Medlemsnr. 00000"), ("Forening Ø", ""),
+            ("Forening Ø", "1. FEBRUAR 2024"), ("Forening Ø", "SIDE 2"),
+            ("Forening Ø", "\u{0c}Recipient placeholder"),
             ("Forening Ø", "EKSEMPEL 1.234,56")
         ] {
             XCTAssertThrowsError(try BillStatement.parse(overview.replacingOccurrences(of: original, with: change)),

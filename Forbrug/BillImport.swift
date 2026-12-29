@@ -62,6 +62,7 @@ struct BillImportButton: View {
 
 private struct BillPreview: View {
     @EnvironmentObject private var book: Book
+    @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     @State private var bills: [ScheduledBill]
     @State private var confirming = false
@@ -133,6 +134,9 @@ private struct BillPreview: View {
             } message: {
                 Text("Check the payee names and available storage, then try again. Your saved bills are unchanged.")
             }
+        }
+        .overlay {
+            if phase != .active { Color.canvas.ignoresSafeArea() }
         }
     }
 
